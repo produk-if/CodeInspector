@@ -247,6 +247,133 @@ class CodePreprocessor:
 
         return language_map.get(extension.lower(), 'unknown')
 
+    def detect_language_from_code(self, code: str) -> str:
+        """
+        Auto-detect programming language from code content.
+
+        Args:
+            code: Source code string
+
+        Returns:
+            Detected language name
+        """
+        # Language detection patterns
+        patterns = {
+            'python': [
+                r'\bdef\s+\w+\s*\(',
+                r'\bimport\s+\w+',
+                r'\bfrom\s+\w+\s+import',
+                r'\bif\s+__name__\s*==\s*["\']__main__["\']',
+                r'\bprint\s*\(',
+                r'\bclass\s+\w+\s*\(',
+            ],
+            'java': [
+                r'\bpublic\s+class\s+\w+',
+                r'\bprivate\s+(static\s+)?(void|int|String)',
+                r'\bimport\s+java\.',
+                r'\bSystem\.out\.println',
+                r'\bpublic\s+static\s+void\s+main',
+            ],
+            'javascript': [
+                r'\bfunction\s+\w+\s*\(',
+                r'\bconst\s+\w+\s*=',
+                r'\blet\s+\w+\s*=',
+                r'\bconsole\.log\s*\(',
+                r'=>\s*\{',
+                r'\brequire\s*\(',
+                r'\bexport\s+(default\s+)?',
+            ],
+            'cpp': [
+                r'#include\s*<\w+>',
+                r'\bstd::',
+                r'\bnamespace\s+std',
+                r'\bint\s+main\s*\(',
+                r'\bcout\s*<<',
+                r'\bcin\s*>>',
+            ],
+            'c': [
+                r'#include\s*<\w+\.h>',
+                r'\bint\s+main\s*\(',
+                r'\bprintf\s*\(',
+                r'\bscanf\s*\(',
+            ],
+        }
+
+        # Count pattern matches for each language
+        scores = {}
+        for lang, lang_patterns in patterns.items():
+            score = 0
+            for pattern in lang_patterns:
+                if re.search(pattern, code):
+                    score += 1
+            scores[lang] = score
+
+        # Return language with highest score
+        if max(scores.values()) == 0:
+            return 'python'  # Default fallback
+
+        return max(scores, key=scores.get)
+
+    def detect_language_from_filename(self, filename: str) -> str:
+        """
+        Detect language from filename.
+
+        Args:
+            filename: Full filename or path
+
+        Returns:
+            Detected language
+        """
+        import os
+        _, ext = os.path.splitext(filename)
+        return self.get_language_from_extension(ext)
+
+    def auto_detect_language(
+        self,
+        code: Optional[str] = None,
+        filename: Optional[str] = None,
+        github_url: Optional[str] = None
+    ) -> str:
+        """
+        Automatically detect programming language from multiple sources.
+        Priority: filename > code content > github_url > default
+
+        Args:
+            code: Source code string (optional)
+            filename: Filename with extension (optional)
+            github_url: GitHub URL (optional)
+
+        Returns:
+            Detected language name
+        """
+        # 1. Try to detect from filename (most reliable)
+        if filename:
+            lang = self.detect_language_from_filename(filename)
+            if lang != 'unknown':
+                return lang
+
+        # 2. Try to detect from code content
+        if code and code.strip():
+            lang = self.detect_language_from_code(code)
+            if lang != 'unknown':
+                return lang
+
+        # 3. For GitHub URL, extract from repo name patterns
+        if github_url:
+            # Common patterns in repo names
+            url_lower = github_url.lower()
+            if 'python' in url_lower or '-py' in url_lower:
+                return 'python'
+            elif 'java' in url_lower:
+                return 'java'
+            elif 'javascript' in url_lower or '-js' in url_lower or 'node' in url_lower:
+                return 'javascript'
+            elif 'cpp' in url_lower or 'c++' in url_lower:
+                return 'cpp'
+
+        # Default fallback
+        return 'python'
+
     def merge_code_files(self, code_files: List[Dict[str, str]]) -> str:
         """
         Merge multiple code files into a single string.

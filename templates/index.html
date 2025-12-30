@@ -257,8 +257,9 @@
                     <input type="hidden" name="evaluation_type" value="code">
 
                     <div class="form-group">
-                        <label>Programming Language</label>
+                        <label>Programming Language (Optional - Auto-detect if empty)</label>
                         <select name="language">
+                            <option value="">🔍 Auto-Detect (Recommended)</option>
                             <option value="python">Python</option>
                             <option value="java">Java</option>
                             <option value="javascript">JavaScript</option>
@@ -267,15 +268,9 @@
                         </select>
                     </div>
 
-                    <div class="two-column">
-                        <div class="form-group">
-                            <label>Student Code (Upload File)</label>
-                            <input type="file" name="student_file" accept=".py,.java,.js,.cpp,.c,.txt">
-                        </div>
-                        <div class="form-group">
-                            <label>Reference Code (Upload File)</label>
-                            <input type="file" name="reference_file" accept=".py,.java,.js,.cpp,.c,.txt">
-                        </div>
+                    <div class="form-group">
+                        <label>Student Code (Upload File)</label>
+                        <input type="file" name="student_file" accept=".py,.java,.js,.cpp,.c,.txt">
                     </div>
 
                     <div class="form-group">
@@ -284,7 +279,26 @@
                     </div>
 
                     <div class="form-group">
-                        <label>Or Paste Reference Code</label>
+                        <label>Reference Code Source</label>
+                        <select id="referenceSourceCode" onchange="toggleReferenceInputCode()">
+                            <option value="file">Upload File</option>
+                            <option value="github">GitHub URL</option>
+                            <option value="paste">Paste Code</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="referenceFileGroupCode">
+                        <label>Reference Code (Upload File)</label>
+                        <input type="file" name="reference_file" accept=".py,.java,.js,.cpp,.c,.txt">
+                    </div>
+
+                    <div class="form-group" id="referenceGithubGroupCode" style="display: none;">
+                        <label>Reference GitHub Repository URL</label>
+                        <input type="text" name="reference_github_url" placeholder="https://github.com/username/repository">
+                    </div>
+
+                    <div class="form-group" id="referencePasteGroupCode" style="display: none;">
+                        <label>Paste Reference Code</label>
                         <textarea name="reference_code" placeholder="Paste reference/expected code here..."></textarea>
                     </div>
 
@@ -303,8 +317,9 @@
                     <input type="hidden" name="evaluation_type" value="github">
 
                     <div class="form-group">
-                        <label>Programming Language</label>
+                        <label>Programming Language (Optional - Auto-detect if empty)</label>
                         <select name="language">
+                            <option value="">🔍 Auto-Detect (Recommended)</option>
                             <option value="python">Python</option>
                             <option value="java">Java</option>
                             <option value="javascript">JavaScript</option>
@@ -314,17 +329,31 @@
                     </div>
 
                     <div class="form-group">
-                        <label>GitHub Repository URL</label>
+                        <label>Student GitHub Repository URL</label>
                         <input type="text" name="github_url" placeholder="https://github.com/username/repository" required>
                     </div>
 
                     <div class="form-group">
-                        <label>Reference Code (Upload File or Paste)</label>
+                        <label>Reference Code Source</label>
+                        <select id="referenceSourceGithub" onchange="toggleReferenceInputGithub()">
+                            <option value="file">Upload File</option>
+                            <option value="github">GitHub URL</option>
+                            <option value="paste">Paste Code</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="referenceFileGroupGithub">
+                        <label>Reference Code (Upload File)</label>
                         <input type="file" name="reference_file" accept=".py,.java,.js,.cpp,.c,.txt">
                     </div>
 
-                    <div class="form-group">
-                        <label>Or Paste Reference Code</label>
+                    <div class="form-group" id="referenceGithubGroupGithub" style="display: none;">
+                        <label>Reference GitHub Repository URL</label>
+                        <input type="text" name="reference_github_url" placeholder="https://github.com/username/reference-repo">
+                    </div>
+
+                    <div class="form-group" id="referencePasteGroupGithub" style="display: none;">
+                        <label>Paste Reference Code</label>
                         <textarea name="reference_code" placeholder="Paste reference/expected code here..."></textarea>
                     </div>
 
@@ -373,6 +402,28 @@
 
         function showLoading(show) {
             document.getElementById('loadingDiv').classList.toggle('show', show);
+        }
+
+        function toggleReferenceInputCode() {
+            const source = document.getElementById('referenceSourceCode').value;
+
+            document.getElementById('referenceFileGroupCode').style.display =
+                source === 'file' ? 'block' : 'none';
+            document.getElementById('referenceGithubGroupCode').style.display =
+                source === 'github' ? 'block' : 'none';
+            document.getElementById('referencePasteGroupCode').style.display =
+                source === 'paste' ? 'block' : 'none';
+        }
+
+        function toggleReferenceInputGithub() {
+            const source = document.getElementById('referenceSourceGithub').value;
+
+            document.getElementById('referenceFileGroupGithub').style.display =
+                source === 'file' ? 'block' : 'none';
+            document.getElementById('referenceGithubGroupGithub').style.display =
+                source === 'github' ? 'block' : 'none';
+            document.getElementById('referencePasteGroupGithub').style.display =
+                source === 'paste' ? 'block' : 'none';
         }
 
         // Code evaluation form

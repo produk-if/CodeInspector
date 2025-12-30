@@ -41,15 +41,67 @@ def evaluate():
     try:
         # Get form data
         evaluation_type = request.form.get('evaluation_type', 'code')
-        language = request.form.get('language', 'python')
+        language = request.form.get('language', '')  # May be empty for auto-detect
         requirements = request.form.get('requirements', '')
 
-        # Get reference code
-        if 'reference_file' in request.files and request.files['reference_file'].filename:
+        # Variables for auto-detection
+        detected_language = None
+        student_code = None
+        reference_code = None
+        student_info = {}
+
+        # Get reference code (now supports GitHub URL too!)
+        reference_github_url = request.form.get('reference_github_url', '')
+
+        if reference_github_url:
+            # Reference is a GitHub repo
+            try:
+                print(f"Fetching reference from GitHub: {reference_github_url}")
+                repo_path = inspector.github_manager.clone_repository(reference_github_url)
+                code_files = inspector.github_manager.extract_code_files(repo_path)
+
+                if not code_files:
+                    return jsonify({
+                        'error': 'No code files found in reference repository',
+                        'status': 'failed'
+                    }), 400
+
+                reference_code = inspector.preprocessor.merge_code_files(code_files)
+
+                # Auto-detect language from first file extension
+                if code_files:
+                    detected_language = inspector.preprocessor.get_language_from_extension(
+                        code_files[0]['extension']
+                    )
+                    print(f"Auto-detected language from reference repo: {detected_language}")
+
+                inspector.github_manager.cleanup()
+            except Exception as e:
+                return jsonify({
+                    'error': f'Failed to fetch reference from GitHub: {str(e)}',
+                    'status': 'failed'
+                }), 400
+
+        elif 'reference_file' in request.files and request.files['reference_file'].filename:
+            # Reference is uploaded file
             reference_file = request.files['reference_file']
             reference_code = reference_file.read().decode('utf-8')
+
+            # Auto-detect language from filename
+            detected_language = inspector.preprocessor.detect_language_from_filename(
+                reference_file.filename
+            )
+            print(f"Auto-detected language from reference file: {detected_language}")
         else:
+            # Reference is pasted code
             reference_code = request.form.get('reference_code', '')
+
+            # Auto-detect language from code content
+            if reference_code:
+                detected_language = inspector.preprocessor.detect_language_from_code(
+                    reference_code
+                )
+                print(f"Auto-detected language from reference code: {detected_language}")
 
         if not reference_code:
             return jsonify({
@@ -66,31 +118,61 @@ def evaluate():
                     'status': 'failed'
                 }), 400
 
+            # Auto-detect language from student's GitHub repo if not detected yet
+            if not detected_language or detected_language == 'unknown':
+                detected_language = inspector.preprocessor.auto_detect_language(
+                    github_url=github_url
+                )
+                print(f"Auto-detected language from student repo: {detected_language}")
+
+            # Use detected language or manual selection
+            final_language = language if language else detected_language
+
             # Evaluate GitHub project
             results = inspector.evaluate_github_project(
                 github_url,
                 reference_code,
                 requirements if requirements else None,
-                language
+                final_language
             )
 
             student_info = {
                 'github_url': github_url,
-                'evaluation_type': 'GitHub Repository'
+                'evaluation_type': 'GitHub Repository',
+                'detected_language': detected_language,
+                'language_used': final_language
             }
 
         else:  # code evaluation
             if 'student_file' in request.files and request.files['student_file'].filename:
                 student_file = request.files['student_file']
                 student_code = student_file.read().decode('utf-8')
+
+                # Auto-detect from filename if not detected yet
+                if not detected_language or detected_language == 'unknown':
+                    detected_language = inspector.preprocessor.detect_language_from_filename(
+                        student_file.filename
+                    )
+                    print(f"Auto-detected language from student file: {detected_language}")
+
                 student_info = {
                     'filename': student_file.filename,
-                    'evaluation_type': 'File Upload'
+                    'evaluation_type': 'File Upload',
+                    'detected_language': detected_language
                 }
             else:
                 student_code = request.form.get('student_code', '')
+
+                # Auto-detect from code content if not detected yet
+                if not detected_language or detected_language == 'unknown':
+                    detected_language = inspector.preprocessor.detect_language_from_code(
+                        student_code
+                    )
+                    print(f"Auto-detected language from student code: {detected_language}")
+
                 student_info = {
-                    'evaluation_type': 'Direct Input'
+                    'evaluation_type': 'Direct Input',
+                    'detected_language': detected_language
                 }
 
             if not student_code:
@@ -99,13 +181,18 @@ def evaluate():
                     'status': 'failed'
                 }), 400
 
+            # Use detected language or manual selection
+            final_language = language if language else detected_language
+
             # Evaluate code
             results = inspector.evaluate_code(
                 student_code,
                 reference_code,
                 requirements if requirements else None,
-                language
+                final_language
             )
+
+            student_info['language_used'] = final_language
 
         # Check for errors
         if results.get('status') == 'failed':
@@ -124,7 +211,8 @@ def evaluate():
         return jsonify({
             'status': 'success',
             'eval_id': eval_id,
-            'results': results
+            'results': results,
+            'auto_detected_language': detected_language
         })
 
     except Exception as e:
